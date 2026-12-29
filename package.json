@@ -1,0 +1,34 @@
+{
+  "name": "quietkey",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QuietKey — a mixnet-only BNB Chain wallet in the browser: every RPC call goes through the Nym mixnet, direct paths are blocked by CSP, and a routing report is generated in-app.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --test tests/*.test.ts",
+    "report:node": "node scripts/node-report.ts",
+    "verify": "npm run typecheck && npm run lint && npm test"
+  },
+  "dependencies": {
+    "@nymproject/mix-fetch": "^3.1.2",
+    "viem": "^2.58.16"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6"
+  },
+  "license": "MIT"
+}

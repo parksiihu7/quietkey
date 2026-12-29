@@ -1,0 +1,461 @@
+{
+  "title": "QuietKey routing report",
+  "version": "0.1.0",
+  "environment": {
+    "runtime": "browser",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "packageVersion": "0.1.0",
+    "chainId": 97,
+    "chainName": "BNB Smart Chain Testnet",
+    "rpcHosts": [
+      "bsc-testnet-rpc.publicnode.com",
+      "bsc-testnet.drpc.org"
+    ],
+    "generatedAt": "2026-12-29T16:01:10.409Z"
+  },
+  "tunnelSetupMs": 13098,
+  "flows": [
+    {
+      "id": "tunnel-nym-api",
+      "label": "Nym API — network topology & exit discovery",
+      "destination": "nym-api (validator.nymtech.net) over HTTPS",
+      "hosts": [
+        "validator.nymtech.net"
+      ],
+      "route": "clearnet",
+      "category": "tunnel",
+      "clearnetReason": "Tunnel bootstrap: the Nym client must fetch the network topology and pick a gateway before any mixnet packet can be sent. nym-api is a clearnet HTTPS call and the only non-tunnel host in connect-src besides echo services. (Listed in CSP connect-src: https://validator.nymtech.net)",
+      "notes": "Also refreshed periodically by the client to update topology."
+    },
+    {
+      "id": "tunnel-gateway",
+      "label": "Entry gateway WebSocket (tunnel transport)",
+      "destination": "entry gateway wss://<gateway>:9001 (chosen from topology at runtime)",
+      "hosts": [
+        "<entry-gateway>"
+      ],
+      "route": "clearnet",
+      "category": "tunnel",
+      "clearnetReason": "This WebSocket carries the Sphinx-encrypted mixnet packets. The gateway sees the client IP address but not the destinations inside the tunnel. Gateway hostnames come from the topology at runtime, so CSP keeps wss: broad.",
+      "notes": "TLS to the final destination terminates inside the WASM client, not at the gateway."
+    },
+    {
+      "id": "tunnel-dns",
+      "label": "System DNS — nym-api & gateway hostnames",
+      "destination": "OS/browser resolver for nym-api and gateway hostnames",
+      "hosts": [
+        "<system-resolver>"
+      ],
+      "route": "clearnet",
+      "category": "tunnel",
+      "clearnetReason": "The browser must resolve the nym-api hostname and the gateway hostname with its own resolver before opening those two connections. DNS for every destination requested through the tunnel is resolved inside the tunnel (smolmix DNS at the IPR exit) and never touches this resolver."
+    },
+    {
+      "id": "rpc-bsc-testnet",
+      "label": "BSC Testnet RPC (chainId 97) — JSON-RPC",
+      "destination": "BNB Smart Chain Testnet RPC (bsc-testnet-rpc.publicnode.com, bsc-testnet.drpc.org)",
+      "hosts": [
+        "bsc-testnet-rpc.publicnode.com",
+        "bsc-testnet.drpc.org"
+      ],
+      "route": "mixnet",
+      "category": "rpc",
+      "notes": "eth_blockNumber, eth_getBalance, eth_getTransactionCount, eth_estimateGas, eth_gasPrice, eth_maxPriorityFeePerGas, eth_call (BEP-20 balanceOf/decimals/symbol), eth_sendRawTransaction, eth_getTransactionReceipt. Deliberately absent from CSP connect-src: any direct call is blocked."
+    },
+    {
+      "id": "rpc-bsc-mainnet",
+      "label": "BSC Mainnet RPC (chainId 56) — read-only JSON-RPC",
+      "destination": "BNB Smart Chain Mainnet RPC (bsc-dataseed.bnbchain.org, bsc-rpc.publicnode.com)",
+      "hosts": [
+        "bsc-dataseed.bnbchain.org",
+        "bsc-rpc.publicnode.com"
+      ],
+      "route": "mixnet",
+      "category": "rpc",
+      "notes": "Read-only demo: eth_blockNumber, eth_getBalance, eth_call (BEP-20 balanceOf). QuietKey never signs for mainnet."
+    },
+    {
+      "id": "rpc-opbnb-mainnet",
+      "label": "opBNB Mainnet RPC (chainId 204) — read-only JSON-RPC",
+      "destination": "opBNB Mainnet RPC (opbnb-mainnet-rpc.bnbchain.org, opbnb-rpc.publicnode.com)",
+      "hosts": [
+        "opbnb-mainnet-rpc.bnbchain.org",
+        "opbnb-rpc.publicnode.com"
+      ],
+      "route": "mixnet",
+      "category": "rpc",
+      "notes": "Read-only: eth_blockNumber and eth_getBalance — shows the same transport covers the BNB Chain L2 stack."
+    },
+    {
+      "id": "echo-mixnet",
+      "label": "Source-IP echo check — through the mixnet",
+      "destination": "api.ipify.org · icanhazip.com · checkip.amazonaws.com",
+      "hosts": [
+        "api.ipify.org",
+        "icanhazip.com",
+        "checkip.amazonaws.com"
+      ],
+      "route": "mixnet",
+      "category": "echo",
+      "notes": "Positive proof (report part 2): the first echo service that answers through the mixnet is also asked directly."
+    },
+    {
+      "id": "echo-direct",
+      "label": "Source-IP echo check — direct baseline",
+      "destination": "same echo host as the mixnet check, requested with native fetch",
+      "hosts": [
+        "api.ipify.org",
+        "icanhazip.com",
+        "checkip.amazonaws.com"
+      ],
+      "route": "clearnet",
+      "category": "echo",
+      "clearnetReason": "Measurement only (report part 2): comparing the address the echo service sees with and without the mixnet needs one direct request. Carries no wallet data. Echo hosts are listed in connect-src for this single comparison."
+    },
+    {
+      "id": "baseline-rpc-direct",
+      "label": "Latency baseline — direct RPC (isolated bench page)",
+      "destination": "same RPC hosts as the mixnet flows, requested directly from bench.html",
+      "hosts": [
+        "bsc-testnet-rpc.publicnode.com",
+        "bsc-testnet.drpc.org"
+      ],
+      "route": "clearnet",
+      "category": "baseline",
+      "clearnetReason": "Measurement only (report part 4, 'without mixnet'). Runs in the separate bench.html page, which has no wallet code and no keys, and whose own CSP allows the RPC hosts; the wallet page's CSP does not. Never used for wallet operations."
+    },
+    {
+      "id": "app-assets",
+      "label": "App shell & static assets (HTML, JS/WASM chunk, CSS)",
+      "destination": "the static host serving QuietKey (same origin)",
+      "hosts": [
+        "<app-origin>"
+      ],
+      "route": "clearnet",
+      "category": "app-asset",
+      "clearnetReason": "The page, its script chunk (which embeds the mixnet WASM client) and styles are fetched from the static host before any JavaScript runs. Traffic a web runtime cannot route; the host sees the user IP but receives no wallet data. No third-party CDN, fonts, images or analytics: CSP script-src is self only."
+    },
+    {
+      "id": "navigation-explorer",
+      "label": "BscScan explorer link (user-initiated navigation only)",
+      "destination": "bscscan.com / testnet.bscscan.com / opbnb.bscscan.com",
+      "hosts": [
+        "bscscan.com",
+        "testnet.bscscan.com",
+        "opbnb.bscscan.com"
+      ],
+      "route": "clearnet",
+      "category": "navigation",
+      "clearnetReason": "Only when the user clicks a tx-hash or address link; opens in a new tab with rel=\"noopener noreferrer\". No prefetch/preconnect/dns-prefetch is emitted for it."
+    }
+  ],
+  "observations": [
+    {
+      "ts": "2026-12-29T16:00:51.820Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_chainId",
+      "route": "mixnet",
+      "durationMs": 13283,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:00:53.143Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_getTransactionCount",
+      "route": "mixnet",
+      "durationMs": 1324,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:00:55.826Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_gasPrice",
+      "route": "mixnet",
+      "durationMs": 2682,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:00:56.826Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_maxPriorityFeePerGas",
+      "route": "mixnet",
+      "durationMs": 1000,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:00:58.640Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_getBlockByNumber",
+      "route": "mixnet",
+      "durationMs": 1814,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:00:59.454Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_blockNumber",
+      "route": "mixnet",
+      "durationMs": 794,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:01.947Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_blockNumber",
+      "route": "mixnet",
+      "durationMs": 2493,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:03.048Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_blockNumber",
+      "route": "mixnet",
+      "durationMs": 1101,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:04.003Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_blockNumber",
+      "route": "mixnet",
+      "durationMs": 955,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:05.494Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_call",
+      "route": "mixnet",
+      "durationMs": 1487,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:06.261Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_call",
+      "route": "mixnet",
+      "durationMs": 756,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:07.154Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_call",
+      "route": "mixnet",
+      "durationMs": 893,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:08.148Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_sendRawTransaction",
+      "route": "mixnet",
+      "durationMs": 988,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:08.930Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_sendRawTransaction",
+      "route": "mixnet",
+      "durationMs": 782,
+      "ok": true,
+      "status": 200
+    },
+    {
+      "ts": "2026-12-29T16:01:09.672Z",
+      "flowId": "rpc-bsc-testnet",
+      "host": "bsc-testnet-rpc.publicnode.com",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "POST",
+      "rpcMethod": "eth_sendRawTransaction",
+      "route": "mixnet",
+      "durationMs": 742,
+      "ok": true,
+      "status": 200
+    }
+  ],
+  "sourceIp": {
+    "echoService": "https://api.ipify.org",
+    "mixnetIp": "185.100.86.130",
+    "directIp": "203.0.113.7",
+    "differ": true
+  },
+  "bypass": [
+    {
+      "mechanism": "Leak guard — window.fetch / XMLHttpRequest.open wrapper (fail-closed detection)",
+      "result": "PASS",
+      "summary": "installed: true; unexpected direct requests this session: 0; guard canary to https://bsc-testnet-rpc.publicnode.com: intercepted and blocked before send",
+      "details": {
+        "installed": true,
+        "failClosed": true,
+        "guardCanaryUrl": "https://bsc-testnet-rpc.publicnode.com",
+        "guardCanaryDetected": true,
+        "guardCanaryError": "QuietKey leak guard: blocked a direct fetch request to bsc-testnet-rpc.publicnode.com (fail-closed — routed hosts must use mixFetch).",
+        "guardEvents": [
+          {
+            "ts": "2026-12-29T16:00:38.231Z",
+            "url": "https://bsc-testnet-rpc.publicnode.com/",
+            "host": "bsc-testnet-rpc.publicnode.com",
+            "via": "fetch",
+            "action": "blocked",
+            "canary": true
+          }
+        ]
+      },
+      "limits": [
+        "The guard wraps window.fetch and XMLHttpRequest.open only. It does not see navigator.sendBeacon, EventSource, WebSocket, <img>/<script> sources, or requests inside a cross-origin iframe — connect-src covers the first three, img-src/script-src are self only, and QuietKey has no iframes.",
+        "mixnet requests never touch window.fetch, so any direct request to a routed host is a bug in our own code — which is exactly what the guard catches."
+      ]
+    },
+    {
+      "mechanism": "Content Security Policy — connect-src excludes routed hosts (worker-src self blob:, wasm-unsafe-eval)",
+      "result": "PASS",
+      "summary": "canary direct fetch to https://bsc-testnet-rpc.publicnode.com with the native fetch (guard bypassed): blocked by the browser — Failed to fetch; securitypolicyviolation events: 1 (directive connect-src, blockedURI https://bsc-testnet-rpc.publicnode.com/)",
+      "details": {
+        "policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://validator.nymtech.net https://api.ipify.org https://icanhazip.com https://checkip.amazonaws.com wss:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'",
+        "cspCanaryUrl": "https://bsc-testnet-rpc.publicnode.com",
+        "cspCanaryBlocked": true,
+        "cspCanaryError": "Failed to fetch",
+        "violations": [
+          {
+            "ts": "2026-12-29T16:00:38.233Z",
+            "blockedURI": "https://bsc-testnet-rpc.publicnode.com/",
+            "violatedDirective": "connect-src",
+            "effectiveDirective": "connect-src"
+          }
+        ]
+      },
+      "limits": [
+        "connect-src keeps wss: broad: gateway hostnames come from the network topology at runtime and cannot be enumerated in advance.",
+        "https://validator.nymtech.net (nym-api topology bootstrap) and the echo hosts are allowed in connect-src — they are the clearnet flows listed in part 1 with their reasons.",
+        "A <meta http-equiv> policy cannot carry frame-ancestors; QuietKey has no frames, and the static host header also sends the policy.",
+        "The direct latency baseline runs in the separate bench.html page, whose own CSP allows the RPC hosts. That page contains no wallet code and no keys."
+      ]
+    }
+  ],
+  "latency": [
+    {
+      "id": "eth_blockNumber",
+      "label": "eth_blockNumber (BSC Testnet)",
+      "rpcMethod": "eth_blockNumber",
+      "mixnetRunsMs": [
+        2493,
+        1101,
+        955
+      ],
+      "directRunsMs": [
+        56,
+        53,
+        52
+      ],
+      "mixnetMedianMs": 1101,
+      "directMedianMs": 53,
+      "notes": [
+        "mixnet warm-up before timing: 794 ms (first request to the host pays DNS+TCP+TLS inside the tunnel)",
+        "direct warm-up: 167 ms"
+      ]
+    },
+    {
+      "id": "eth_call:balanceOf",
+      "label": "eth_call — BEP-20 balanceOf (BSC Testnet)",
+      "rpcMethod": "eth_call",
+      "mixnetRunsMs": [
+        1491,
+        767,
+        893
+      ],
+      "directRunsMs": [
+        70,
+        52,
+        58
+      ],
+      "mixnetMedianMs": 893,
+      "directMedianMs": 58,
+      "notes": []
+    },
+    {
+      "id": "eth_sendRawTransaction",
+      "label": "eth_sendRawTransaction — signed testnet self-transfer",
+      "rpcMethod": "eth_sendRawTransaction",
+      "mixnetRunsMs": [
+        988,
+        782,
+        742
+      ],
+      "directRunsMs": [
+        66,
+        54,
+        66
+      ],
+      "mixnetMedianMs": 782,
+      "directMedianMs": 66,
+      "notes": []
+    }
+  ],
+  "latencyRunsPerFlow": 3,
+  "maskDirectIp": true,
+  "notes": [
+    "Generated in the browser on 2026-12-29T16:01:10.408Z.",
+    "The direct (without-mixnet) latency column comes from the isolated bench.html page, which contains no wallet code and no keys; the wallet page CSP forbids direct connections to RPC hosts.",
+    "The eth_sendRawTransaction flow broadcasts locally signed 0-value self-transfers on BSC Testnet (chainId 97) with an ephemeral testnet-only key; the wallet address is not included in this report.",
+    "Node.js cross-check: run `npm run report:node` (scripts/node-report.ts). It uses the net.client.socket diagnostics channel and writes reports/routing-report-node.md|json. Requires Node 22.17+ or 24.2+ and outbound TCP 9001 to a Nym gateway.",
+    "Direct (clearnet) IP addresses are masked to documentation addresses before sharing (maskDirectIp=true)."
+  ]
+}
