@@ -6,10 +6,22 @@
 
 | Proof | Link |
 | --- | --- |
-| **Live app** (browser, testnet) | https://quietkey-mixnet.surge.sh |
+| **Live app** (browser, testnet) | https://quietkey-mixnet.surge.sh · GitHub Pages mirror: https://parksiihu7.github.io/quietkey/ |
+| **Source code** (MIT) | https://github.com/parksiihu7/quietkey |
 | **Routing Report — in-browser run** (4 parts, live) | [`reports/ROUTING_REPORT-browser.md`](reports/ROUTING_REPORT-browser.md) · [`reports/routing-report-browser.json`](reports/routing-report-browser.json) |
 | **Routing Report — Node harness** (`net.client.socket` cross-check) | [`reports/routing-report-node.md`](reports/routing-report-node.md) · [`reports/routing-report-node.json`](reports/routing-report-node.json) |
 | **BNB Chain E2E transaction** (BSC Testnet, via mixnet) | [0xb573cd66…c22826e](https://testnet.bscscan.com/tx/0xb573cd664eff89195f549ab235d4d116fd3eb82cba21c8bba7f10e395c22826e) — Success, block 151329627 ([details](reports/e2e-bsc-testnet.md)) |
+
+### Rubric at a glance (30-second judge summary)
+
+| Criterion (weight) | What QuietKey shows | Where to verify in 30 seconds |
+| --- | --- | --- |
+| **Network flow coverage — 30%** | All **11 outbound flows** are declared (4 mixnet, 7 clearnet) and every clearnet exception carries its reason; no SDK/CDN/font/telemetry flow is hidden. | Live app → **Outbound Flows** tab → *Outbound flows (declared)* + *Runtime observations* (every request this session, e.g. 11/11 `ok` over mixnet). Source: `src/core/flows.ts`. Report Part 1. |
+| **Routing Report — 25%** | All **4 required parts** measured live in the browser and cross-checked in Node: ① flows ② echo source IP ③ bypass checks (CSP + leak guard + `net.client.socket`) ④ latency of 3 real BSC Testnet flows. | Live app → **Routing Report** tab → *Report snapshot* (or **Run routing verification (live)** and download MD + JSON). Committed: [`ROUTING_REPORT-browser.md`](reports/ROUTING_REPORT-browser.md), [`routing-report-node.md`](reports/routing-report-node.md). |
+| **BNB Chain E2E — 25%** | A real **EIP-1559 transaction on BSC Testnet** signed in the browser and broadcast via `eth_sendRawTransaction` **over the Nym mixnet**: 0.0001 tBNB, status **Success**, block **151329627**. | [BscScan Testnet tx 0xb573…826e](https://testnet.bscscan.com/tx/0xb573cd664eff89195f549ab235d4d116fd3eb82cba21c8bba7f10e395c22826e) · live wallet shows the funded testnet address, latest block and tBNB/BEP-20 balances · [`reports/e2e-bsc-testnet.md`](reports/e2e-bsc-testnet.md). |
+| **BNB stack usage — 20%** | BEP-20 (`balanceOf`/`transfer`/`decimals`/`symbol`), EIP-1559 **and** legacy tx types, chainIds **97 / 56 / 204** (testnet signs, mainnet/opBNB read-only), BscScan explorer links, testnet WBNB/BUSD/USDT/USDC + mainnet WBNB/USDT/USDC/BTCB. | `src/core/chains.ts`, `src/core/abi.ts`, `src/core/wallet.ts`; live wallet network selector; README *BNB Chain details* below. |
+
+**CLEARNET exceptions — 7 of the 11 declared flows, each justified in Part 1 below:** the Nym API topology (`validator.nymtech.net`), the entry-gateway WebSocket (`wss://<gateway>:9001`) and the system DNS lookups those two need (tunnel bootstrap); the direct echo baseline (Part 2) and the direct RPC baseline in the isolated `bench.html` page (Part 4 — no wallet code, no keys); the same-origin app-shell assets (HTML/JS/WASM/CSS, traffic a web runtime cannot route); and the BscScan explorer link on user click (`rel="noopener noreferrer"`, no prefetch). Everything else — every BSC Testnet, BSC mainnet, opBNB and mixnet echo request — goes through the Nym mixnet. There is no analytics, telemetry, error reporting, external font/image, third-party CDN, cross-origin iframe, wallet-connector SDK, swap widget or non-Nym WebSocket relay.
 
 ---
 
@@ -149,14 +161,14 @@ npm run build          # production build → dist/ (CSP meta injected per page)
 npm run preview        # serve dist/ on http://127.0.0.1:4173
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint (flat config, typescript-eslint)
-npm test               # node --test (Node 24 native TS) — 23 tests
+npm test               # node --test (Node 24 native TS) — 24 tests
 npm run verify         # typecheck + lint + test
 npm run report:node    # Node harness → reports/routing-report-node.md|json
 ```
 
 **Node harness requirements:** Node **22.17+** (22.x) or **24.2+** (24.x) — needed for full `net.client.socket` coverage — and outbound TCP **9001** to a Nym gateway (plus 443 to `validator.nymtech.net`). In sandboxes that only allow 443 the tunnel cannot start; run it on an unrestricted network (the committed Node report was produced on a VPS with Node 24.22.3).
 
-**Deploy:** `dist/` is a static site (GitHub Pages, Cloudflare Pages, surge.sh…). `public/_headers` carries the same CSP as an HTTP header for hosts that support it.
+**Deploy:** `dist/` is a static site (GitHub Pages, Cloudflare Pages, surge.sh…). This repo is served from two static mirrors of the same build: https://quietkey-mixnet.surge.sh and https://parksiihu7.github.io/quietkey/ (built from the `gh-pages` branch, `base: './'`). `public/_headers` carries the same CSP as an HTTP header for hosts that support it; the `<meta>` CSP is always present in the built HTML.
 
 **Adding a clean-room check for reviewers:** open DevTools → Network before connecting; after the tunnel is ready, mixnet requests add **no rows** to the Network tab (they ride one gateway WebSocket). Then run the routing verification and read the canary rows: the direct RPC attempts should appear as `(blocked: CSP)` / `(blocked: other)`.
 
@@ -172,10 +184,11 @@ src/runtime/                   browser glue: tunnel (dynamic import of mix-fetch
                                mixnetRpc, benchBridge, verify (parts 1–4), walletService
 src/main.ts, src/bench.ts      UI (vanilla TS, no framework) + bench page
 scripts/node-report.ts         Node harness: net.client.socket bypass check + same timed flows
-tests/*.test.ts                23 unit tests (CSP/flows invariants, RPC fail-closed, signing, report, IP masking)
+tests/*.test.ts                24 unit tests (CSP/flows invariants, RPC fail-closed, signing, report, IP masking incl. JSON export)
 reports/                       committed live reports (browser + Node) and E2E receipt notes
 public/_headers                CSP + security headers for header-capable static hosts
-docs/screens/                  local smoke screenshots (dev evidence)
+docs/screens/                  live screenshots (2026-12-30, Windows Chrome: wallet, routing report, flows, BscScan tx)
+                               + local sandbox smoke shots (dev evidence)
 ```
 
 ---
