@@ -8,6 +8,8 @@
 | --- | --- |
 | **Live app** (browser, testnet) | https://quietkey-mixnet.surge.sh · GitHub Pages mirror: https://parksiihu7.github.io/quietkey/ |
 | **Source code** (MIT) | https://github.com/parksiihu7/quietkey |
+| **Demo video** (v2, 2:44, 1080p — narrated walkthrough) | https://quietkey-mixnet.surge.sh/quietkey-demo-v2.mp4 |
+| **X thread** (launch thread, @PulseBuyApp) | https://x.com/PulseBuyApp/status/2138232708178628729 |
 | **Routing Report — in-browser run** (4 parts, live) | [`reports/ROUTING_REPORT-browser.md`](reports/ROUTING_REPORT-browser.md) · [`reports/routing-report-browser.json`](reports/routing-report-browser.json) |
 | **Routing Report — Node harness** (`net.client.socket` cross-check) | [`reports/routing-report-node.md`](reports/routing-report-node.md) · [`reports/routing-report-node.json`](reports/routing-report-node.json) |
 | **BNB Chain E2E transaction** (BSC Testnet, via mixnet) | [0xb573cd66…c22826e](https://testnet.bscscan.com/tx/0xb573cd664eff89195f549ab235d4d116fd3eb82cba21c8bba7f10e395c22826e) — Success, block 151329627 ([details](reports/e2e-bsc-testnet.md)) |
